@@ -1,0 +1,7 @@
+{
+  "@context": {
+    "FilmRegistration": "https://film.example/credentials/FilmRegistration/v1",
+    "Movie": "https://schema.org/Movie",
+    "originalTitle": "https://film.example/vocab/originalTitle"
+  }
+}

@@ -1,0 +1,60 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix vc: <https://www.w3.org/2018/credentials#> .
+@prefix schema: <https://schema.org/> .
+@prefix f: <https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#> .
+
+# FilmRecord v1: the Utopia Film Registry's signed record of one version of a film entry.
+# Root shape: f:FilmRecordShape, applied to the credential node. Immutable once published:
+# a change means FilmRecord v2 with a new context and shape.
+
+f:FilmRecordShape a sh:NodeShape ;
+  sh:targetClass <https://film-registry.utopia-world.dev/credentials/FilmRecord/v1> ;
+  sh:nodeKind sh:IRI ;
+  sh:class vc:VerifiableCredential , <https://film-registry.utopia-world.dev/credentials/FilmRecord/v1> ;
+  sh:property [ sh:path rdf:type ; sh:maxCount 2 ] ;
+  sh:property [ sh:path vc:issuer ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path vc:validFrom ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+  sh:property [ sh:path vc:credentialSubject ; sh:minCount 1 ; sh:maxCount 1 ; sh:node f:FilmShape ] .
+
+f:Text a sh:NodeShape ; sh:datatype xsd:string ; sh:pattern "[^\\s]" ; sh:maxLength 300 .
+
+f:FilmShape a sh:NodeShape ;
+  sh:closed true ;
+  sh:nodeKind sh:IRI ;
+  sh:property [ sh:path rdf:type ; sh:hasValue f:Film ; sh:maxCount 1 ] ;
+  sh:property [ sh:path schema:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:node f:Text ] ;
+  sh:property [ sh:path f:version ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ] ;
+  sh:property [ sh:path f:kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "feature" "short" "other" ) ] ;
+  sh:property [ sh:path f:year ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1800 ; sh:maxInclusive 2200 ] ;
+  sh:property [ sh:path f:credit ; sh:node f:CreditShape ] .
+
+f:CreditShape a sh:NodeShape ;
+  sh:closed true ;
+  sh:nodeKind sh:BlankNode ;
+  sh:property [ sh:path rdf:type ; sh:hasValue f:Credit ; sh:maxCount 1 ] ;
+  sh:property [ sh:path f:section ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "cast" "crew" "company" "thanks" ) ] ;
+  sh:property [ sh:path f:job ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^[a-z][a-z0-9_-]*$" ] ;
+  sh:property [ sh:path f:contributor ; sh:minCount 1 ; sh:maxCount 1 ; sh:node f:ContributorShape ] ;
+  sh:property [ sh:path f:creditStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "credited" "uncredited" "unknown" ) ] ;
+  sh:property [ sh:path f:creditedAs ; sh:maxCount 1 ; sh:node f:Text ] ;
+  sh:property [ sh:path f:character ; sh:maxCount 1 ; sh:node f:Text ] ;
+  sh:property [ sh:path f:billingOrder ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ] ;
+  # Uncredited work has no printed name and no billing position.
+  sh:or (
+    [ sh:property [ sh:path f:creditStatus ; sh:in ( "credited" "unknown" ) ] ]
+    [ sh:property [ sh:path f:creditedAs ; sh:maxCount 0 ] ;
+      sh:property [ sh:path f:billingOrder ; sh:maxCount 0 ] ]
+  ) ;
+  # Only cast credits name a character.
+  sh:or (
+    [ sh:property [ sh:path f:section ; sh:hasValue "cast" ] ]
+    [ sh:property [ sh:path f:character ; sh:maxCount 0 ] ]
+  ) .
+
+f:ContributorShape a sh:NodeShape ;
+  sh:closed true ;
+  sh:nodeKind sh:IRI ;
+  sh:property [ sh:path rdf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( schema:Person schema:Organization ) ] ;
+  sh:property [ sh:path schema:name ; sh:minCount 1 ; sh:maxCount 1 ; sh:node f:Text ] .

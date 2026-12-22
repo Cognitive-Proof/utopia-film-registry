@@ -1,0 +1,24 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://film.example/contexts/FilmCredit/v1.jsonld"
+  ],
+  "id": "https://issuer.example/credits/7",
+  "type": [
+    "VerifiableCredential",
+    "CastCredit"
+  ],
+  "issuer": "did:web:issuer.example",
+  "credentialSubject": {
+    "id": "credit:7",
+    "type": "FilmCredit",
+    "film": "https://film.example/f/1",
+    "contributor": "party:3",
+    "job": "voice_actor",
+    "creditStatus": "credited",
+    "edition": "cut:2",
+    "creditedAs": "S. Reef",
+    "characterName": "Mara",
+    "languageTag": "fr"
+  }
+}

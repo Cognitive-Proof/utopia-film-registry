@@ -1,0 +1,25 @@
+{
+  "definitions": [
+    {
+      "id": "https://film.example/credentials/CastCredit/v1",
+      "authority": "did:web:film.example",
+      "version": "1.0.0",
+      "context": "https://film.example/contexts/FilmCredit/v1.jsonld",
+      "shape": "https://film.example/shapes/FilmCredit/v1.ttl",
+      "rootShape": "https://film.example/vocab/credit/v1#CastCreditShape"
+    },
+    {
+      "id": "https://film.example/credentials/CrewCredit/v1",
+      "authority": "did:web:film.example",
+      "version": "1.0.0",
+      "context": "https://film.example/contexts/FilmCredit/v1.jsonld",
+      "shape": "https://film.example/shapes/FilmCredit/v1.ttl",
+      "rootShape": "https://film.example/vocab/credit/v1#CrewCreditShape"
+    }
+  ],
+  "sha256": {
+    "https://www.w3.org/ns/credentials/v2": "59955ced6697d61e03f2b2556febe5308ab16842846f5b586d7f1f7adec92734",
+    "https://film.example/contexts/FilmCredit/v1.jsonld": "a55bc3fffad883839a7742bf0e223ace744bbd38737adb1e978aa6e6495059aa",
+    "https://film.example/shapes/FilmCredit/v1.ttl": "7028c391bcd222f923594c4dcc50909865a4e044cdc6574d47abe913e2b49a35"
+  }
+}

@@ -1,0 +1,66 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix vc: <https://www.w3.org/2018/credentials#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix f: <https://film.example/vocab/credit/v1#> .
+
+f:Envelope a sh:NodeShape ;
+  sh:nodeKind sh:IRI ; sh:class vc:VerifiableCredential ;
+  sh:property [ sh:path rdf:type ; sh:maxCount 2 ] ;
+  sh:property [ sh:path vc:issuer ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path vc:credentialSubject ; sh:minCount 1 ; sh:maxCount 1 ;
+                sh:node f:Contribution ] .
+
+f:Text a sh:NodeShape ; sh:datatype xsd:string ; sh:pattern "[^\\s]" .
+
+f:Contribution a sh:NodeShape ;
+  sh:closed true ; sh:nodeKind sh:IRI ;
+  sh:property [ sh:path rdf:type ; sh:hasValue f:FilmCredit ; sh:maxCount 1 ] ;
+  sh:property [ sh:path f:contributor ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path f:film ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path f:edition ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path f:job ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path f:creditStatus ; sh:minCount 1 ; sh:maxCount 1 ;
+                sh:in ( "credited" "uncredited" "unknown" ) ] ;
+  sh:property [ sh:path f:billingOrder ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 1 ] ;
+  sh:or (
+    [ sh:property [ sh:path f:creditStatus ; sh:in ( "credited" "unknown" ) ] ]
+    [ sh:property [ sh:path f:creditedAs ; sh:maxCount 0 ] ;
+      sh:property [ sh:path f:billingOrder ; sh:maxCount 0 ] ]
+  ) ;
+  sh:property [ sh:path f:creditedAs ; sh:maxCount 1 ; sh:node f:Text ] ;
+  sh:property [ sh:path f:printedJob ; sh:maxCount 1 ; sh:node f:Text ] ;
+  sh:property [ sh:path f:characterName ; sh:maxCount 1 ; sh:node f:Text ] ;
+  sh:property [ sh:path f:unitName ; sh:maxCount 1 ; sh:node f:Text ] ;
+  sh:property [ sh:path f:languageTag ; sh:maxCount 1 ; sh:node f:Text ] .
+
+f:CastCreditShape a sh:NodeShape ;
+  sh:targetClass <https://film.example/credentials/CastCredit/v1> ;
+  sh:class <https://film.example/credentials/CastCredit/v1> ; sh:node f:Envelope ;
+  sh:property [ sh:path vc:credentialSubject ; sh:node [
+    sh:property [ sh:path f:job ; sh:in (
+      "actor" "narrator" "performance_capture" "self" "voice_actor"
+    ) ] 
+  ] ] .
+
+f:CrewCreditShape a sh:NodeShape ;
+  sh:targetClass <https://film.example/credentials/CrewCredit/v1> ;
+  sh:class <https://film.example/credentials/CrewCredit/v1> ; sh:node f:Envelope ;
+  sh:property [ sh:path vc:credentialSubject ; sh:node [
+    sh:property [ sh:path f:job ; sh:in (
+      "adaptation" "animation_director" "animator" "art_director" "assistant_editor"
+      "best_boy_electric" "boom_operator" "camera_operator" "casting_director"
+      "colorist" "composer" "compositor" "costume_designer" "director"
+      "director_of_photography" "dolly_grip" "editor" "executive_producer"
+      "first_assistant_camera" "first_assistant_director" "foley_artist" "gaffer"
+      "hair_stylist" "key_grip" "line_producer" "location_manager" "makeup_artist"
+      "music_supervisor" "musician" "producer" "production_assistant"
+      "production_designer" "production_manager" "production_sound_mixer"
+      "property_master" "re-recording_mixer" "screenplay" "script_supervisor"
+      "second_unit_director" "set_decorator" "songwriter" "sound_designer"
+      "source_author" "special_effects_supervisor" "story" "stunt_coordinator"
+      "stunt_double" "stunt_performer" "visual_effects_supervisor"
+      "wardrobe_supervisor"
+    ) ] ;
+    sh:property [ sh:path f:characterName ; sh:maxCount 0 ]
+  ] ] .

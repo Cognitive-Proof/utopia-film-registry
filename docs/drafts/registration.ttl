@@ -1,0 +1,15 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix vc: <https://www.w3.org/2018/credentials#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix f: <https://film.example/vocab/> .
+
+f:RegistrationShape a sh:NodeShape ;
+  sh:targetClass <https://film.example/credentials/FilmRegistration/v1> ;
+  sh:class vc:VerifiableCredential ;
+  sh:class <https://film.example/credentials/FilmRegistration/v1> ;
+  sh:nodeKind sh:IRI ;
+  sh:property [ sh:path vc:issuer ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path vc:credentialSubject ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:nodeKind sh:IRI ; sh:class <https://schema.org/Movie> ;
+    sh:node [ sh:property [ sh:path f:originalTitle ; sh:minCount 1 ; sh:maxCount 1 ;
+      sh:datatype xsd:string ; sh:pattern "[^\\s]" ] ] ] .

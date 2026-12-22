@@ -1,0 +1,28 @@
+{
+  "@context": {
+    "@protected": true,
+    "FilmCredit": "https://film.example/vocab/credit/v1#FilmCredit",
+    "job": "https://film.example/vocab/credit/v1#job",
+    "creditStatus": "https://film.example/vocab/credit/v1#creditStatus",
+    "creditedAs": "https://film.example/vocab/credit/v1#creditedAs",
+    "printedJob": "https://film.example/vocab/credit/v1#printedJob",
+    "characterName": "https://film.example/vocab/credit/v1#characterName",
+    "unitName": "https://film.example/vocab/credit/v1#unitName",
+    "languageTag": "https://film.example/vocab/credit/v1#languageTag",
+    "billingOrder": "https://film.example/vocab/credit/v1#billingOrder",
+    "film": {
+      "@id": "https://film.example/vocab/credit/v1#film",
+      "@type": "@id"
+    },
+    "edition": {
+      "@id": "https://film.example/vocab/credit/v1#edition",
+      "@type": "@id"
+    },
+    "contributor": {
+      "@id": "https://film.example/vocab/credit/v1#contributor",
+      "@type": "@id"
+    },
+    "CastCredit": "https://film.example/credentials/CastCredit/v1",
+    "CrewCredit": "https://film.example/credentials/CrewCredit/v1"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "@protected": true,
+    "FilmRecord": "https://film-registry.utopia-world.dev/credentials/FilmRecord/v1",
+    "Film": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#Film",
+    "Credit": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#Credit",
+    "Person": "https://schema.org/Person",
+    "Organization": "https://schema.org/Organization",
+    "version": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#version",
+    "kind": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#kind",
+    "year": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#year",
+    "credit": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#credit",
+    "section": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#section",
+    "job": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#job",
+    "contributor": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#contributor",
+    "creditedAs": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#creditedAs",
+    "character": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#character",
+    "billingOrder": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#billingOrder",
+    "creditStatus": "https://film-registry.utopia-world.dev/vocab/FilmRecord/v1#creditStatus"
+  }
+}

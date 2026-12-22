@@ -1,0 +1,72 @@
+// The registry's credit vocabulary: 59 starter jobs, from docs/drafts/schema.sql.
+// A job's code is what a record carries; its section and department are derived from it.
+// Adding a job is fine; changing or removing one changes what earlier records mean.
+export type Section = 'cast' | 'crew' | 'company' | 'thanks'
+
+export type Job = { code: string; section: Section; department: string; label: string }
+
+export const JOBS: readonly Job[] = [
+  { code: 'actor', section: 'cast', department: 'Cast', label: 'actor' },
+  { code: 'voice_actor', section: 'cast', department: 'Cast', label: 'voice actor' },
+  { code: 'narrator', section: 'cast', department: 'Cast', label: 'narrator' },
+  { code: 'self', section: 'cast', department: 'Cast', label: 'self' },
+  { code: 'performance_capture', section: 'cast', department: 'Cast', label: 'performance capture' },
+  { code: 'director', section: 'crew', department: 'Directing', label: 'director' },
+  { code: 'first_assistant_director', section: 'crew', department: 'Directing', label: 'first assistant director' },
+  { code: 'second_unit_director', section: 'crew', department: 'Directing', label: 'second unit director' },
+  { code: 'script_supervisor', section: 'crew', department: 'Directing', label: 'script supervisor' },
+  { code: 'screenplay', section: 'crew', department: 'Writing', label: 'screenplay' },
+  { code: 'story', section: 'crew', department: 'Writing', label: 'story' },
+  { code: 'adaptation', section: 'crew', department: 'Writing', label: 'adaptation' },
+  { code: 'source_author', section: 'crew', department: 'Writing', label: 'source author' },
+  { code: 'producer', section: 'crew', department: 'Production', label: 'producer' },
+  { code: 'executive_producer', section: 'crew', department: 'Production', label: 'executive producer' },
+  { code: 'line_producer', section: 'crew', department: 'Production', label: 'line producer' },
+  { code: 'production_manager', section: 'crew', department: 'Production', label: 'production manager' },
+  { code: 'production_assistant', section: 'crew', department: 'Production', label: 'production assistant' },
+  { code: 'casting_director', section: 'crew', department: 'Casting', label: 'casting director' },
+  { code: 'director_of_photography', section: 'crew', department: 'Camera', label: 'director of photography' },
+  { code: 'camera_operator', section: 'crew', department: 'Camera', label: 'camera operator' },
+  { code: 'first_assistant_camera', section: 'crew', department: 'Camera', label: 'first assistant camera' },
+  { code: 'gaffer', section: 'crew', department: 'Lighting', label: 'gaffer' },
+  { code: 'best_boy_electric', section: 'crew', department: 'Lighting', label: 'best boy electric' },
+  { code: 'key_grip', section: 'crew', department: 'Grip', label: 'key grip' },
+  { code: 'dolly_grip', section: 'crew', department: 'Grip', label: 'dolly grip' },
+  { code: 'production_designer', section: 'crew', department: 'Art', label: 'production designer' },
+  { code: 'art_director', section: 'crew', department: 'Art', label: 'art director' },
+  { code: 'set_decorator', section: 'crew', department: 'Art', label: 'set decorator' },
+  { code: 'property_master', section: 'crew', department: 'Art', label: 'property master' },
+  { code: 'costume_designer', section: 'crew', department: 'Costume', label: 'costume designer' },
+  { code: 'wardrobe_supervisor', section: 'crew', department: 'Costume', label: 'wardrobe supervisor' },
+  { code: 'hair_stylist', section: 'crew', department: 'Hair and Makeup', label: 'hair stylist' },
+  { code: 'makeup_artist', section: 'crew', department: 'Hair and Makeup', label: 'makeup artist' },
+  { code: 'editor', section: 'crew', department: 'Editorial', label: 'editor' },
+  { code: 'assistant_editor', section: 'crew', department: 'Editorial', label: 'assistant editor' },
+  { code: 'colorist', section: 'crew', department: 'Editorial', label: 'colorist' },
+  { code: 'production_sound_mixer', section: 'crew', department: 'Sound', label: 'production sound mixer' },
+  { code: 'boom_operator', section: 'crew', department: 'Sound', label: 'boom operator' },
+  { code: 'sound_designer', section: 'crew', department: 'Sound', label: 'sound designer' },
+  { code: 'foley_artist', section: 'crew', department: 'Sound', label: 'foley artist' },
+  { code: 're-recording_mixer', section: 'crew', department: 'Sound', label: 're-recording mixer' },
+  { code: 'composer', section: 'crew', department: 'Music', label: 'composer' },
+  { code: 'music_supervisor', section: 'crew', department: 'Music', label: 'music supervisor' },
+  { code: 'songwriter', section: 'crew', department: 'Music', label: 'songwriter' },
+  { code: 'musician', section: 'crew', department: 'Music', label: 'musician' },
+  { code: 'stunt_coordinator', section: 'crew', department: 'Stunts', label: 'stunt coordinator' },
+  { code: 'stunt_performer', section: 'crew', department: 'Stunts', label: 'stunt performer' },
+  { code: 'stunt_double', section: 'crew', department: 'Stunts', label: 'stunt double' },
+  { code: 'visual_effects_supervisor', section: 'crew', department: 'Visual Effects', label: 'visual effects supervisor' },
+  { code: 'compositor', section: 'crew', department: 'Visual Effects', label: 'compositor' },
+  { code: 'special_effects_supervisor', section: 'crew', department: 'Special Effects', label: 'special effects supervisor' },
+  { code: 'animation_director', section: 'crew', department: 'Animation', label: 'animation director' },
+  { code: 'animator', section: 'crew', department: 'Animation', label: 'animator' },
+  { code: 'location_manager', section: 'crew', department: 'Locations', label: 'location manager' },
+  { code: 'production_company', section: 'company', department: 'Companies', label: 'production company' },
+  { code: 'visual_effects_vendor', section: 'company', department: 'Companies', label: 'visual effects vendor' },
+  { code: 'post-production_facility', section: 'company', department: 'Companies', label: 'post-production facility' },
+  { code: 'special_thanks', section: 'thanks', department: 'Acknowledgments', label: 'special thanks' },
+]
+
+export const JOBS_BY_CODE: ReadonlyMap<string, Job> = new Map(JOBS.map((j) => [j.code, j]))
+
+export const SECTIONS: readonly Section[] = ['cast', 'crew', 'company', 'thanks']

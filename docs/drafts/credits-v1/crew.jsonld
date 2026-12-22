@@ -1,0 +1,22 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://film.example/contexts/FilmCredit/v1.jsonld"
+  ],
+  "id": "https://issuer.example/credits/1",
+  "type": [
+    "VerifiableCredential",
+    "CrewCredit"
+  ],
+  "issuer": "did:web:issuer.example",
+  "credentialSubject": {
+    "id": "credit:1",
+    "type": "FilmCredit",
+    "film": "https://film.example/f/1",
+    "contributor": "party:1",
+    "job": "director",
+    "creditStatus": "credited",
+    "creditedAs": "K. Vale",
+    "billingOrder": 1
+  }
+}

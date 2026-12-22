@@ -1,0 +1,23 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://film.example/contexts/FilmCredit/v1.jsonld"
+  ],
+  "id": "https://issuer.example/credits/3",
+  "type": [
+    "VerifiableCredential",
+    "CastCredit"
+  ],
+  "issuer": "did:web:issuer.example",
+  "credentialSubject": {
+    "id": "credit:3",
+    "type": "FilmCredit",
+    "film": "https://film.example/f/1",
+    "contributor": "party:2",
+    "job": "actor",
+    "creditStatus": "credited",
+    "creditedAs": "Ren Stone",
+    "characterName": "Mara",
+    "billingOrder": 1
+  }
+}

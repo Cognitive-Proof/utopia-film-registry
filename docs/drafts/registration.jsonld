@@ -1,0 +1,14 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://film.example/contexts/FilmRegistration/v1.jsonld"
+  ],
+  "id": "https://issuer.example/credentials/7",
+  "type": ["VerifiableCredential", "FilmRegistration"],
+  "issuer": "https://issuer.example/",
+  "credentialSubject": {
+    "id": "https://film.example/f/1",
+    "type": "Movie",
+    "originalTitle": "Tidal Glass"
+  }
+}

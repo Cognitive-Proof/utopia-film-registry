@@ -1,0 +1,12 @@
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+# Development issuer key, development CA and generated certificates
+data/
+.env
+.env.*
+!.env.example
+.DS_Store
+.venv/
+__pycache__/
