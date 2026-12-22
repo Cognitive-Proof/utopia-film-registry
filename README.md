@@ -48,7 +48,7 @@ The end-to-end test checks each record's signature against its `x5c` leaf, the c
 | `MONGODB_URI` | `mongodb://127.0.0.1:27033/film-registry` | Works with Firestore's MongoDB compatibility, as AUTRA uses |
 | `BETTER_AUTH_SECRET` | development value | Required in production |
 | `ISSUER_KEY` | none | Ed25519 private key, PKCS#8 PEM. Required in production |
-| `ISSUER_CERTS` | none | The key's certificate chain from the Utopia CA, PEM, leaf first. The leaf needs SAN URI `https://<host>/` and EKU documentSigning |
+| `ISSUER_CERTS` | none | The key's certificate chain from the Utopia CA, PEM, leaf first. The leaf needs SAN URI `https://<host>/` and EKU documentSigning. Without it the registry starts and serves its DID document (for the CA's did-web proofing) but refuses to save films |
 | `DATA_DIR` | `./data` | Where development keys and certificates are kept |
 
 ## URLs

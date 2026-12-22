@@ -6,7 +6,7 @@ import { CompactSign } from 'jose'
 
 import { personUrl, RECORD_CONTEXT_URL, VC_V2_CONTEXT_URL, filmUrl, versionUrl } from './config'
 import type { FilmData } from './db'
-import { issuerIdentity } from './identity'
+import { IssuerNotCertified, issuerIdentity } from './identity'
 
 export const RECORD_MEDIA_TYPE = 'application/vc+jwt'
 
@@ -45,6 +45,7 @@ export function recordCredential(issuer: string, key: string, version: number, d
 /** Signs the record for a version. Done once, when the version is saved: the stored JWT is the record. */
 export async function signRecord(key: string, version: number, data: FilmData, validFrom: Date): Promise<string> {
   const id = await issuerIdentity()
+  if (!id.x5c.length) throw new IssuerNotCertified()
   const credential = recordCredential(id.did, key, version, data, validFrom)
   return new CompactSign(new TextEncoder().encode(JSON.stringify(credential)))
     .setProtectedHeader({ alg: 'EdDSA', typ: 'vc+jwt', cty: 'vc', kid: id.kid, x5c: id.x5c })

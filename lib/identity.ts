@@ -4,6 +4,10 @@
 // both mounted from Secret Manager. The leaf must name the registry's origin as a SAN URI and carry the
 // documentSigning EKU: that is what credential-verifying-service checks.
 //
+// Bootstrap: with ISSUER_KEY but no ISSUER_CERTS the registry starts and serves its DID document (without x5c),
+// which is what the Utopia CA's did-web proofing needs before it certifies the key. Until the chain is added,
+// saving a film fails with IssuerNotCertified: a record without x5c would not pass the verifier.
+//
 // Development: without ISSUER_KEY a key, a throwaway "development" root CA and a leaf certificate are made once in
 // DATA_DIR. The root is in data/dev-ca.pem for a verifier to trust. Never trust it anywhere else.
 import { createPrivateKey, createPublicKey, generateKeyPairSync, webcrypto, type KeyObject, X509Certificate } from 'node:crypto'
@@ -25,7 +29,7 @@ export type IssuerIdentity = {
   kid: string
   privateKey: KeyObject
   publicJwk: { kty: 'OKP'; crv: 'Ed25519'; x: string }
-  /** base64 DER, leaf first, as a JWS x5c header carries it */
+  /** base64 DER, leaf first, as a JWS x5c header carries it. Empty until the key is certified. */
   x5c: string[]
   didDocument: Record<string, unknown>
   development: boolean
@@ -115,12 +119,12 @@ async function devChain(issuerPem: string): Promise<string> {
 
 async function load(): Promise<IssuerIdentity> {
   let keyPem: string
-  let chainPem: string
+  let chainPem: string | undefined
   const development = !process.env.ISSUER_KEY
   if (!development) {
-    if (!process.env.ISSUER_CERTS) throw new Error('ISSUER_KEY is set but ISSUER_CERTS is not: records need the certificate chain')
     keyPem = readFileSync(process.env.ISSUER_KEY!, 'utf8')
-    chainPem = readFileSync(process.env.ISSUER_CERTS, 'utf8')
+    if (process.env.ISSUER_CERTS) chainPem = readFileSync(process.env.ISSUER_CERTS, 'utf8')
+    else console.warn('ISSUER_KEY is set but ISSUER_CERTS is not: serving the DID document, but not signing records')
   } else {
     if (process.env.NODE_ENV === 'production' && !process.env.ALLOW_DEV_ISSUER) {
       throw new Error('ISSUER_KEY and ISSUER_CERTS must be set in production (or set ALLOW_DEV_ISSUER=1 for a test deploy)')
@@ -140,10 +144,12 @@ async function load(): Promise<IssuerIdentity> {
   const jwk = privateKey.export({ format: 'jwk' }) as { kty?: string; crv?: string; x?: string }
   if (jwk.kty !== 'OKP' || jwk.crv !== 'Ed25519' || !jwk.x) throw new Error('the issuer key must be Ed25519')
 
-  const blocks = pemBlocks(chainPem)
-  if (!blocks.length) throw new Error('the issuer certificate chain holds no certificates')
-  const leaf = new X509Certificate(blocks[0]!)
-  if (leaf.publicKey.export({ format: 'jwk' }).x !== jwk.x) throw new Error('the first certificate in the chain is not for the issuer key')
+  const blocks = chainPem === undefined ? [] : pemBlocks(chainPem)
+  if (chainPem !== undefined) {
+    if (!blocks.length) throw new Error('the issuer certificate chain holds no certificates')
+    const leaf = new X509Certificate(blocks[0]!)
+    if (leaf.publicKey.export({ format: 'jwk' }).x !== jwk.x) throw new Error('the first certificate in the chain is not for the issuer key')
+  }
 
   const did = didWebFor(PUBLIC_URL)
   const kid = `${did}#${KEY_FRAGMENT}`
@@ -152,10 +158,17 @@ async function load(): Promise<IssuerIdentity> {
   const didDocument = {
     '@context': ['https://www.w3.org/ns/did/v1', 'https://w3id.org/security/jwk/v1'],
     id: did,
-    verificationMethod: [{ id: kid, type: 'JsonWebKey', controller: did, publicKeyJwk: { ...publicJwk, x5c } }],
+    verificationMethod: [{ id: kid, type: 'JsonWebKey', controller: did, publicKeyJwk: { ...publicJwk, ...(x5c.length ? { x5c } : {}) } }],
     assertionMethod: [kid],
   }
   return { did, kid, privateKey, publicJwk, x5c, didDocument, development }
+}
+
+/** The issuer key has no certificate chain yet (ISSUER_CERTS is not set), so records can't be signed. */
+export class IssuerNotCertified extends Error {
+  constructor() {
+    super('The registry is not ready to sign records yet: its key has no certificate (ISSUER_CERTS). Try again later.')
+  }
 }
 
 const g = globalThis as typeof globalThis & { __filmRegistryIdentity?: Promise<IssuerIdentity> }
