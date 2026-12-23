@@ -10,3 +10,7 @@ data/
 .DS_Store
 .venv/
 __pycache__/
+
+# The signer crate, built with npm run build:signer
+signer/target/
+signer/pkg/

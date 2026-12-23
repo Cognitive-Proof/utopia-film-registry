@@ -1,6 +1,6 @@
-# Signing a video into the registry (design)
+# Signing a video into the registry
 
-Dec 23, 2026 · Proposed, not built
+Dec 23, 2026 · Built; not deployed
 
 ## What the filmmaker does
 
@@ -23,51 +23,45 @@ Every re-encode signed this way carries the same URL.
 
 | Question | Decision |
 |---|---|
-| Where the bytes go | Cloud Storage, files up to 20 MB for now; 2 GB later |
+| Where the bytes go | Files up to 20 MB for now; 2 GB later. The upload stays in the registry's memory; the signed file waits in Cloud Storage |
 | Who signs | The registry, end to end: the C2PA signing, the claim signature and the DIDComm sign-off all run in the registry, not in did-com-o-tron. The C2PA part is the local c2pa-rs, compiled to WebAssembly |
 | Does the wallet check the assertion | Yes: it gets the `cawg.registry` assertion's bytes, shows the URLs from them, and checks they hash to what it signs. This needs a protocol addition (below). There are no live wallets, so the addition is required, with nothing kept for older wallets |
 | Does the registry keep a list of signed files | No. Nothing about a signed file is kept once its download window closes. The file links to the registry; the registry doesn't link back |
 
-## How it runs in the registry
+## How it runs
 
-The parts already exist in Node:
-
-- **C2PA:** the local c2pa-rs (`../c2pa-rs`, 0.93.0-dev), compiled to WebAssembly with `rust_native_crypto` and no OpenSSL, and called from Next.js on the server. A small Rust crate in the registry (`signer/`) wraps it with wasm-bindgen: `sign(format, bytes, manifest, claim chain, claim key, roles, walletSign)` and `read(format, bytes)`. It uses c2pa-rs's `Builder::sign_async` with an `AsyncIdentityAssertionSigner`, and an `AsyncCredentialHolder` whose `sign` awaits `walletSign`, a JavaScript async function that sends the `sign-request` to the wallet and resolves with its signature. MP4 and MOV get c2pa-rs's BMFF hard binding.
-- **The spike** (Dec 22, scratch crate against the local checkout): a 10-minute, 19 MB MP4 (640×360) signed in 1.6 s, 1.5 s of which was a simulated wallet's wait, using 230 MB of memory in Node. The result had `c2pa.actions.v2`, `c2pa.hash.bmff.v3`, `cawg.registry` and `cawg.identity`, and the BMFF hash and every hashed URI matched. The two failures were expected: the claim certificate was a c2pa-rs test certificate (untrusted), and the stand-in wallet returned a bare Ed25519 signature rather than a COSE_Sign1.
-- **Building it:** the local checkout is on a feature branch (`riff-spec-exclusions`), so the registry pins a c2pa-rs commit. Cloud Build can't see `../c2pa-rs`, so either the Docker build gets a Rust stage that fetches the pinned commit, or the built `.wasm` (about 7.7 MB) is committed with the commit it came from. The first is cleaner.
-- **DIDComm v2:** `@utopia/didcomm-kit`, built on Credo, which the Utopia services already use. It handles invitations and the registry's `did:web` agent, and keeps exchange state in MongoDB, so a sign-off survives a restart or a scale to zero while the wallet takes its time.
-- **The sign-off protocol:** [CAWG Sign-off 1.0](../../did-com-o-tron/docs/protocols/cawg-signoff-1.0.md), `direct` mode. credo-cawg already implements the wallet's side in TypeScript. The registry needs the requester's side, written to the protocol and making the same checks did-com-o-tron makes: the challenge, that the `did:key` is the certificate's key, the chain to an accepted CAWG root, the signature against the certificate, and validation of the signed file.
+- **C2PA** (`signer/`): a small Rust crate around the local c2pa-rs (0.93.0-dev), compiled to WebAssembly with `rust_native_crypto` and no OpenSSL. `sign` adds the assertions, makes the upload the parent ingredient (`c2pa.opened`), and awaits a JavaScript callback for the wallet's signature, which it verifies. c2pa-rs salts every assertion, so the crate rebuilds the assertion's exact bytes from the salt for the wallet to check. The commit it builds against is in `signer/C2PA_RS_REV`; the Docker build fetches that commit.
+- **A worker thread for each file** (`signer/worker.mjs`): signing doesn't block the server, its memory is freed at the end, and a crash on a malformed file ends the worker, not the registry.
+- **The sign-off** ([CAWG Sign-off 1.0](../../did-com-o-tron/docs/protocols/cawg-signoff-1.0.md), `direct` mode): `CawgSignoffRequester` from credo-cawg, which has the wallet's side too. It checks the challenge, the wallet's proof, that the `did:key` is the certificate's key, the chain to an accepted CAWG root, revocation, and the signature.
+- **The agent** (`lib/signing/didcomm.ts`): a Credo agent in the registry's process. Wallets connect to it over a WebSocket at `/didcomm` and get their messages back on it. Next.js route handlers can't take WebSockets, so `server.mjs` runs Next.js and hands that path to the agent. didcomm-kit wasn't used: it works over HTTP, and only issues credentials and requests presentations.
+- **Nothing in the database.** A signing, its upload and the agent's keys are in memory (`lib/signing/jobs.ts`). A restart ends it and the filmmaker starts again. So the registry runs as one instance.
 
 ```
-browser ──upload (through the app)──▶ Cloud Storage
-registry: thumbnail frame, request ──DIDComm──▶ wallet
-                                 ◀── consent (chain, proof)
-c2pa-rs (WASM) sign_async ─ SignerPayload ─▶ sign-request (+ assertion bytes) ──▶ wallet
-                                 ◀── signature
-registry: verify, validate the file, ack ──▶ wallet
-browser ◀── download (signed URL)
+browser ──upload──▶ registry (memory) ──request──▶ wallet
+                                      ◀──consent (chain, proof)──
+        c2pa-rs (WASM, worker) ──sign-request (+ assertion bytes)──▶ wallet
+                                      ◀──signature──
+        validate the file ──▶ Cloud Storage; ──ack (identity assertion)──▶ wallet
+browser ◀──download (through the registry)
 ```
 
 ### Steps
 
-1. **Upload.** At 20 MB the file fits under Cloud Run's 32 MiB request limit, so the browser uploads it to the registry, which checks the size and the MP4/MOV type and stores it in Cloud Storage. At 2 GB this changes to a signed upload URL straight to storage.
-2. **Start.** Only the film's owner can start. The registry creates a sign job (film, version, stored object, state), takes a thumbnail frame, and makes a DIDComm invitation for the QR code.
-3. **Sign-off.**
-   - The `request` announces `c2pa.actions.v2` and `cawg.registry` with role `cawg.creator`, and carries the registry assertion's content.
-   - The wallet answers with `consent`. The registry checks it, reads the file from storage into memory and starts signing.
-   - When c2pa-rs calls back with the `SignerPayload`, the registry sends a `sign-request` with the assertion's bytes and waits for the `signature`. It verifies the signature and hands it back to c2pa-rs.
-4. **Finish.** The registry validates the signed file (manifest, identity, hard binding, trust), uploads it to storage, sends `ack`, and gives the page a short-lived download URL.
-5. **Clean up.** The original is deleted when signing ends. The signed file and the sign job go after 7 days, through a bucket lifecycle rule and a TTL index.
+1. **Upload.** The browser sends the file, with a frame of it as a thumbnail when it can play it. The registry checks the owner, the size, and that it is an MP4 or MOV.
+2. **Invite.** It shows a single-use invitation as a QR code and a link, open for 10 minutes, and a four-digit code that the wallet shows as well. A filmmaker has one signing at a time.
+3. **Sign off.** The `request` announces `c2pa.actions.v2` and `cawg.registry` with the role `cawg.creator`, and carries the registry assertion's content. The wallet answers with `consent`, then signs what the `sign-request` holds. The page says who signed off.
+4. **Finish.** The registry validates the signed file: claim and identity trusted, the video's hash matching, no failures. Only then does it store it and send the `ack`.
+5. **Clean up.** The original goes when signing ends, the signed file after 7 days by the bucket's lifecycle rule. Only the filmmaker who signed can download it.
 
-WebAssembly signs in memory, and a 32-bit WASM memory tops out at 4 GB, with the original and the signed copy both in it. That is fine at 20 MB (the spike used 230 MB in all). At 2 GB it isn't: then signing moves to a native build of c2pa-rs that streams from file to file, in its own service.
+At most 20 signings wait at once, and 3 files are signed at a time. WebAssembly signs in memory and tops out at 4 GB, so 2 GB files would need a native build of c2pa-rs that streams from file to file, in its own service, with uploads straight to storage.
 
 ### The claim-signing certificate
 
-The registry gets a second certificate from the Utopia CA, for C2PA claim signing, beside the one that signs records. It has its own key, the C2PA claim-signing EKU, and the registry's origin as SAN. The deploy script keeps it in Secret Manager, like the issuer key. In development the registry makes its own, as it does for the issuer.
+The registry gets a second certificate from the Utopia CA, for C2PA claim signing, beside the one that signs records. It has its own key, the C2PA claim-signing EKU, and the registry's origin as SAN. The deploy script keeps it in Secret Manager, like the issuer key. In development the registry makes its own, as it does for the issuer. **The Utopia CA doesn't issue this kind of certificate yet**, so signing video stays off in production (HTTP 503, everything else works) until the secret `film-registry-claim-certs` holds a chain.
 
 ## The protocol addition: the wallet checks the assertion
 
-Today a `request` lists each assertion's label with a summary the requester wrote, and a `sign-request` holds only hashes, so the wallet has to trust the summary. The addition to CAWG Sign-off 1.0 (did-com-o-tron's `docs/protocols/cawg-signoff-1.0.md`):
+Before, a `request` listed each assertion's label with a summary the requester wrote, and a `sign-request` held only hashes, so the wallet had to trust the summary. The addition to CAWG Sign-off 1.0 (did-com-o-tron's `docs/protocols/cawg-signoff-1.0.md`):
 
 - **`request`:** an announced assertion may carry `content`, its CBOR content as JSON, so the wallet shows the facts rather than the summary. For `cawg.registry` the wallet shows each registry URL.
 - **`sign-request`:** for each announced assertion that had `content`, an attachment with the assertion's exact bytes: the bytes its hashed URI in `referenced_assertions` covers. They're sent here because the claim is only assembled once signing starts.
@@ -75,17 +69,10 @@ Today a `request` lists each assertion's label with a summary the requester wrot
 
 There are no live wallets, so this is required rather than optional: a wallet MUST refuse a `request` that announces `cawg.registry` without `content`, and a `sign-request` without the attachment.
 
-Who has to change:
-- the protocol document;
-- credo-cawg's checks, and through them Bifold;
-- Open Wallet Tauri's `signoff.rs`;
-- did-com-o-tron's test agent, so its tests cover the addition.
+Done: the protocol document, and credo-cawg (0.2.0), both sides.
 
-## Build order
+## Left to do
 
-1. **Protocol:** write the addition into CAWG Sign-off 1.0, with a worked example for `cawg.registry`.
-2. **Registry, signing:** the `signer/` crate against the pinned c2pa-rs, built to WASM; sign MP4 and MOV with a `cawg.registry` assertion and a development claim certificate, and check the results with c2pa-rs validation. The original becomes the parent ingredient, with a `c2pa.opened` action. The first identity tests use a local stand-in for the wallet.
-3. **Registry, sign-off:** the requester's side over didcomm-kit, tested against credo-cawg's wallet running headless, as Bifold's e2e does.
-4. **Registry, page:** upload, the QR code, the live steps, the download.
-5. **Wallets:** the assertion check in credo-cawg and Open Wallet Tauri.
-6. **Deploy:** the Rust stage in the Docker build, the bucket (7-day lifecycle), the claim certificate, then a real run with Open Wallet Tauri.
+1. **Wallets:** Bifold needs credo-cawg 0.2.0 and a screen that shows the registry URLs (`registryUrls`). Open Wallet Tauri's `signoff.rs` and did-com-o-tron's test agent, both in Rust, need the assertion check. Until then they sign without it.
+2. **The claim certificate** from the Utopia CA.
+3. **Deploy**, then a real run with a wallet app. So far the wallet has been credo-cawg's, headless.

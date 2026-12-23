@@ -38,9 +38,14 @@ export async function FilmView({ film, version, isOwner }: { film: Film; version
           </div>
         </div>
         {isOwner && latest && (
-          <Link href={`/films/${key}/edit`} className="button button-ghost">
-            Edit film
-          </Link>
+          <div className="row">
+            <Link href={`/films/${key}/sign`} className="button">
+              Sign a video file
+            </Link>
+            <Link href={`/films/${key}/edit`} className="button button-ghost">
+              Edit film
+            </Link>
+          </div>
         )}
       </div>
 

@@ -4,3 +4,5 @@ data
 docs
 .env*
 .git
+signer/target
+signer/pkg

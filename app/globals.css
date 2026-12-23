@@ -258,10 +258,13 @@ select:focus {
   gap: 14px;
 }
 
-.film-tile {
-  display: block;
+.film-tile h3 a {
   text-decoration: none;
   color: inherit;
+}
+
+.film-tile h3 a:hover {
+  text-decoration: underline;
 }
 
 .film-tile:hover {
@@ -554,4 +557,80 @@ select:focus {
   background: linear-gradient(transparent, var(--bg) 30%);
   padding: 24px 0 12px;
   margin-top: 24px;
+}
+
+/* Signing a video */
+.sign {
+  display: grid;
+  gap: 18px;
+  max-width: 760px;
+}
+
+.sign-scan {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.qr {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 6px;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.match-code {
+  font-family: var(--mono);
+  font-size: 2rem;
+  letter-spacing: 0.16em;
+}
+
+.sign-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.sign-steps li {
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.sign-steps li::before {
+  content: '○';
+}
+
+.sign-steps li[data-state='now'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sign-steps li[data-state='now']::before {
+  content: '●';
+  color: var(--accent);
+}
+
+.sign-steps li[data-state='done'] {
+  color: var(--ink);
+}
+
+.sign-steps li[data-state='done']::before {
+  content: '✓';
+  color: var(--ok);
+}
+
+@media (max-width: 720px) {
+  .sign-scan {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

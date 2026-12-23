@@ -17,6 +17,8 @@ Planned host: `https://film-registry.utopia-world.dev`. Everything here is for t
 3. **Update.** Every save is a new version. The URL always resolves to the current one; earlier versions stay at `/f/{key}/v/{n}`.
 4. **Download the record.** Each version has a signed record: a W3C VC 2.0, secured as a VC-JWT by the registry's did:web key, with the Utopia CA chain in `x5c`.
 
+5. **Sign a video.** Under **My films**, choose **Sign a video file** and upload an MP4 or MOV of up to 20 MB. Scan the QR code with a wallet that holds a CAWG certificate, approve, and download the signed file. It carries the `cawg.registry` assertion, covered by an identity assertion from the wallet, in a manifest signed by the registry. See [docs/video-signing.md](docs/video-signing.md).
+
 In this version the filmmaker's account asserts every credit. Contributors don't confirm their own credits yet.
 
 ## Signing in
@@ -27,10 +29,11 @@ Utopia ID lists the registry in its `config/clients.json` as `utopia-film-regist
 
 ## Run locally
 
-Needs Node 22 or later and Docker.
+Needs Node 22 or later and Docker. `credo-cawg` is a private package on GitHub Packages, so `npm install` needs a GitHub token with `read:packages` in `NODE_AUTH_TOKEN`. The signer needs Rust with the `wasm32-unknown-unknown` target, [wasm-pack](https://github.com/rustwasm/wasm-pack), and a c2pa-rs checkout beside this one (`../c2pa-rs`) at the commit in `signer/C2PA_RS_REV`.
 
 ```bash
 npm install
+npm run build:signer   # c2pa-rs as WebAssembly, into signer/pkg; only for signing video
 npm run db      # MongoDB 8 on 127.0.0.1:27033
 npm run dev:fakes   # http://localhost:3300, with the fake login
 ```
@@ -45,8 +48,12 @@ With the app running:
 
 ```bash
 npm run test:e2e    # needs dev:fakes: signs in, registers and edits a film, verifies the records
+npm run test:sign   # needs dev:fakes and build:signer: signs videos, with a headless wallet
+npm run test:signer # the signer alone, without a server
 npm run typecheck
 ```
+
+To try the sign page by hand without a wallet app, copy its invitation link and run `npm run wallet -- '<link>'` (add `--decline` to refuse). That wallet holds a certificate from the development CAWG root in `data/`, which a development registry accepts beside the Utopia root.
 
 The end-to-end test checks each record's signature against its `x5c` leaf, the chain to the development CA, the leaf's SAN URI and documentSigning EKU, the key in the DID document, and the credential against the published context and SHACL shape (with the contexts pinned, never fetched). It also checks that bad input, signed-out writes and edits to someone else's film are refused, and, when a Utopia ID answers at `UTOPIA_ID_ISSUER`, that signing in starts at its `/authorize` with PKCE and only `openid profile`.
 
@@ -63,6 +70,9 @@ The end-to-end test checks each record's signature against its `x5c` leaf, the c
 | `FAKE_LOGIN` | off | Localhost and development only: email-and-password sign-in as anyone, for tests |
 | `ISSUER_KEY` | none | Ed25519 private key, PKCS#8 PEM. Required in production |
 | `ISSUER_CERTS` | none | The key's certificate chain from the Utopia CA, PEM, leaf first. The leaf needs SAN URI `https://<host>/` and EKU documentSigning. Without it the registry starts and serves its DID document (for the CA's did-web proofing) but refuses to save films |
+| `CLAIM_KEY`, `CLAIM_CERTS` | none | The Ed25519 key that signs C2PA claims, and its chain (PEM, leaf first, root last; the leaf has the C2PA claim-signing EKU). Development makes its own. Without them in production, everything but signing video works |
+| `CAWG_ROOTS` | `config/cawg-roots.pem` | The CAWG roots that a wallet's certificate may lead to: the Utopia CAWG Identity Root |
+| `SIGNED_VIDEOS_BUCKET` | none | The Cloud Storage bucket signed videos wait in. Development uses `data/signed-videos` |
 | `DATA_DIR` | `./data` | Where development keys and certificates are kept |
 
 ## URLs
@@ -77,6 +87,7 @@ The end-to-end test checks each record's signature against its `x5c` leaf, the c
 | `/contexts/FilmRecord/v1.jsonld`, `/shapes/FilmRecord/v1.ttl` | The record's JSON-LD context and SHACL shape. Their identifiers are fixed at `https://film-registry.utopia-world.dev/…` in every environment |
 | `/login` | Sign in with Utopia ID |
 | `/api/films`, `/api/films/{key}`, `/api/people` | The signed-in user's API |
+| `/didcomm` | The WebSocket wallets sign off over (DIDComm v2). Open only while someone is signing |
 | `/health` | Health check |
 
 ## The record
@@ -126,10 +137,10 @@ Against a local registry, the identify, proof, SHACL, trust list and validity st
 
 ## Not in this version
 
-- Signing a video file from **My films**, in the registry itself, with the filmmaker's wallet signing off: designed in [docs/video-signing.md](docs/video-signing.md), not built.
+- Signing files over 20 MB, and more than one server instance: a signing lives in one process's memory.
 - Contributors confirming their own credits.
 - A TRQP grant for the registry, and its entry in Utopia's trusted registry list.
-- Deployment: a `deploy/film-registry/deploy.sh` in utopia-world, like AUTRA's.
+- A claim-signing certificate from the Utopia CA, which the deployed registry needs before it can sign video.
 - Merging duplicate people or films.
 
 ## Layout
@@ -137,7 +148,11 @@ Against a local registry, the identify, proof, SHACL, trust list and validity st
 ```
 app/          Next.js pages and route handlers
 lib/          database, auth, issuer identity, record signing, film logic, job vocabulary
+lib/signing/  signing video: jobs, the DIDComm agent, certificates, the signer's worker threads, storage
+signer/       the Rust crate that wraps c2pa-rs for WebAssembly, and the worker that runs it
+config/       the CAWG roots
+server.mjs    the server: Next.js, and the WebSocket at /didcomm
 vocab/        the FilmRecord v1 context and shape, and a pinned copy of the W3C VC v2 context
-scripts/      the end-to-end test
+scripts/      the tests, and a headless wallet
 docs/         the cawg.registry assertion draft; docs/drafts/ holds the earlier SQL and SHACL drafts
 ```

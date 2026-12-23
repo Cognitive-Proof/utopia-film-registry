@@ -42,10 +42,10 @@ export function didWebFor(publicUrl: string): string {
   return `did:web:${encodeURIComponent(url.host)}${rest ? rest.split('/').join(':') : ''}`
 }
 
-const pemBlocks = (pem: string) => pem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? []
+export const pemBlocks = (pem: string) => pem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? []
 const toX5c = (pem: string) => pem.replace(/-----(BEGIN|END) CERTIFICATE-----|\s/g, '')
 
-async function webKeys(privatePem: string) {
+export async function webKeys(privatePem: string) {
   const der = createPrivateKey(privatePem).export({ type: 'pkcs8', format: 'der' })
   const privateKey = await webcrypto.subtle.importKey('pkcs8', der, ED, true, ['sign'])
   const spki = createPublicKey(privatePem).export({ type: 'spki', format: 'der' })
@@ -53,15 +53,15 @@ async function webKeys(privatePem: string) {
   return { privateKey, publicKey }
 }
 
-/** Makes (once) the development root CA, kept in DATA_DIR. */
-async function devCa() {
-  const certFile = path.join(DATA_DIR, 'dev-ca.pem')
-  const keyFile = path.join(DATA_DIR, 'dev-ca-key.pem')
+/** Makes (once) a development root CA, kept in DATA_DIR as `<name>.pem` and `<name>-key.pem`. */
+export async function makeRoot(name: string, subject: string) {
+  const certFile = path.join(DATA_DIR, `${name}.pem`)
+  const keyFile = path.join(DATA_DIR, `${name}-key.pem`)
   if (!existsSync(certFile) || !existsSync(keyFile)) {
     const keys = (await webcrypto.subtle.generateKey(ED, true, ['sign', 'verify'])) as webcrypto.CryptoKeyPair
     const cert = await x509.X509CertificateGenerator.createSelfSigned({
       serialNumber: Date.now().toString(16),
-      name: 'CN=Utopia Film Registry Development CA, O=Utopia World (testing only)',
+      name: subject,
       notBefore: new Date(Date.now() - 60_000),
       notAfter: new Date(Date.now() + 10 * 365 * 86_400_000),
       keys: keys as unknown as CryptoKeyPair,
@@ -69,6 +69,7 @@ async function devCa() {
       extensions: [
         new x509.BasicConstraintsExtension(true, 0, true),
         new x509.KeyUsagesExtension(x509.KeyUsageFlags.keyCertSign | x509.KeyUsageFlags.cRLSign, true),
+        await x509.SubjectKeyIdentifierExtension.create(keys.publicKey as unknown as CryptoKey, false),
       ],
     })
     const pkcs8 = Buffer.from(await webcrypto.subtle.exportKey('pkcs8', keys.privateKey))
@@ -78,6 +79,9 @@ async function devCa() {
   }
   return { cert: new x509.X509Certificate(readFileSync(certFile, 'utf8')), keyPem: readFileSync(keyFile, 'utf8') }
 }
+
+/** The development root CA for the registry's own certificates. */
+export const devCa = () => makeRoot('dev-ca', 'CN=Utopia Film Registry Development CA, O=Utopia World (testing only)')
 
 /** Makes the development leaf for the issuer key, again whenever the origin changes. Returns the chain PEM. */
 async function devChain(issuerPem: string): Promise<string> {

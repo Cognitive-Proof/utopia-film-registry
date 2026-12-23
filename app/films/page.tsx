@@ -26,8 +26,10 @@ export default async function MyFilms() {
       ) : (
         <div className="grid">
           {list.map((f) => (
-            <Link key={f._id} href={`/f/${f._id}`} className="card film-tile">
-              <h3>{f.current.title}</h3>
+            <div key={f._id} className="card film-tile">
+              <h3>
+                <Link href={`/f/${f._id}`}>{f.current.title}</Link>
+              </h3>
               <div className="muted small">
                 {[f.current.kind, f.current.year].filter(Boolean).join(' · ')} · {f.current.credits.length} credits
               </div>
@@ -35,7 +37,12 @@ export default async function MyFilms() {
                 <span className="pill">v{f.currentVersion}</span>
                 <code className="muted">{f._id}</code>
               </div>
-            </Link>
+              <div className="row" style={{ marginTop: 14 }}>
+                <Link href={`/films/${f._id}/sign`} className="button button-ghost button-sm">
+                  Sign a video file
+                </Link>
+              </div>
+            </div>
           ))}
         </div>
       )}
