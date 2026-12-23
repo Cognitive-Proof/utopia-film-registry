@@ -126,6 +126,7 @@ Against a local registry, the identify, proof, SHACL, trust list and validity st
 
 ## Not in this version
 
+- Signing a video file from **My films**, in the registry itself, with the filmmaker's wallet signing off: designed in [docs/video-signing.md](docs/video-signing.md), not built.
 - Contributors confirming their own credits.
 - A TRQP grant for the registry, and its entry in Utopia's trusted registry list.
 - Deployment: a `deploy/film-registry/deploy.sh` in utopia-world, like AUTRA's.
