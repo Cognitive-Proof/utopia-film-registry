@@ -112,6 +112,12 @@ pre {
 .nav a {
   color: #f1eef3;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-user,
+.nav .button {
+  white-space: nowrap;
 }
 
 .nav a:hover {

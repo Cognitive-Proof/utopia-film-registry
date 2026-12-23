@@ -1,49 +1,38 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { currentUser } from '@/lib/auth'
+import { FAKE_LOGIN } from '@/lib/config'
 
-import { signIn } from '@/lib/auth-client'
+import { FakeLogin, UtopiaIdButton } from './sign-in'
 
-export default function LoginPage() {
-  const router = useRouter()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+export const dynamic = 'force-dynamic'
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    const { error } = await signIn.email({ email, password })
-    setBusy(false)
-    if (error) return setError(error.message ?? 'Could not sign in')
-    router.push('/films')
-    router.refresh()
-  }
+const ERRORS: Record<string, string> = {
+  access_denied: 'You cancelled the sign-in, or the wallet declined to show the card.',
+}
 
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
+  const { error, next } = await searchParams
+  const callbackURL = next?.startsWith('/') && !next.startsWith('//') ? next : '/films'
+  if (await currentUser()) redirect(callbackURL)
   return (
     <div className="auth-box">
       <h1>Sign in</h1>
-      <form className="form" onSubmit={submit}>
-        <label>
-          Email
-          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label>
-          Password
-          <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <button className="button" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
-      <p className="muted small">
-        New here? <Link href="/signup">Create an account</Link>
+      <p className="muted">
+        Sign in with Utopia ID: you&apos;ll scan a code with your wallet and show your Citizen Card. The registry gets only
+        your name.
       </p>
+      {error && (
+        <p className="error" role="alert">
+          {ERRORS[error] ?? `You are not signed in (${error}).`}
+        </p>
+      )}
+      <UtopiaIdButton callbackURL={callbackURL} />
+      <p className="muted small">
+        No Citizen Card yet? Get one from the{' '}
+        <a href="https://citizens.utopia-world.dev">Utopia Citizenship Office</a>.
+      </p>
+      {FAKE_LOGIN && <FakeLogin callbackURL={callbackURL} />}
     </div>
   )
 }

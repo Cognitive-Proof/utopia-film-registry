@@ -13,7 +13,7 @@ export function AuthNav() {
     return (
       <nav className="nav">
         <Link href="/login">Sign in</Link>
-        <Link href="/signup" className="button button-sm">
+        <Link href="/login?next=/films/new" className="button button-sm">
           Register a film
         </Link>
       </nav>

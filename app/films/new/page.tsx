@@ -6,7 +6,7 @@ import { currentUser } from '@/lib/auth'
 export const dynamic = 'force-dynamic'
 
 export default async function NewFilm() {
-  if (!(await currentUser())) redirect('/login')
+  if (!(await currentUser())) redirect('/login?next=/films/new')
   return (
     <>
       <h1>Register a film</h1>

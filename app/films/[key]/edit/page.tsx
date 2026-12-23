@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 export default async function EditFilm({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params
   const user = await currentUser()
-  if (!user) redirect('/login')
+  if (!user) redirect(`/login?next=/films/${key}/edit`)
   const film = await getFilm(key)
   if (!film || film.ownerId !== user.id) notFound()
   const d = film.current

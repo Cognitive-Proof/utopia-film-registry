@@ -1,6 +1,7 @@
-// End-to-end test against a running registry (npm run db, npm run dev, then npm run test:e2e).
+// End-to-end test against a running registry (npm run db, npm run dev:fakes, then npm run test:e2e).
 //
-// Signs up, adds people, registers a film, saves a second version, then checks:
+// Signs in with the fake login (FAKE_LOGIN, localhost only: the real sign-in is Utopia ID, which needs a wallet), checks
+// that Utopia ID sign-in starts correctly when a Utopia ID is running, adds people, registers a film, saves a second version, then checks:
 //   - URLs: the film page, JSON by content negotiation, the current and numbered records
 //   - each record: VC-JWT header, EdDSA signature by the x5c leaf, the chain to the development CA,
 //     the leaf's SAN URI and documentSigning EKU, the key in the DID document
@@ -65,7 +66,9 @@ class Client {
 async function signUp(name: string) {
   const c = new Client()
   const email = `${name.toLowerCase().replace(/\W/g, '')}-${Date.now()}@example.test`
-  await c.json('POST', '/api/auth/sign-up/email', { name, email, password: 'correct-horse-battery' })
+  const res = await c.req('POST', '/api/auth/sign-up/email', { name, email, password: 'correct-horse-battery' })
+  if (res.status === 404) throw new Error('email sign-up is off: start the registry with `npm run dev:fakes` (FAKE_LOGIN)')
+  assert.equal(res.status, 200, `sign-up: HTTP ${res.status} ${await res.text()}`)
   assert.ok(c.cookie, 'sign-up set a session cookie')
   return c
 }
@@ -132,7 +135,24 @@ async function main() {
   ok('health')
 
   const alice = await signUp('Alice Maker')
-  ok('signed up')
+  ok('signed up (fake login)')
+
+  // Utopia ID: the sign-in starts at its /authorize, with PKCE and only the scopes the registry needs.
+  const issuer = (process.env.UTOPIA_ID_ISSUER ?? 'http://localhost:4102').replace(/\/$/, '')
+  const discovery = await fetch(`${issuer}/.well-known/openid-configuration`).catch(() => null)
+  if (discovery?.ok) {
+    const { authorization_endpoint } = await discovery.json()
+    const start = await new Client().json('POST', '/api/auth/sign-in/social', { provider: 'utopia-id', callbackURL: '/films' })
+    const url = new URL(start.url)
+    assert.equal(`${url.origin}${url.pathname}`, authorization_endpoint)
+    assert.equal(url.searchParams.get('client_id'), 'utopia-film-registry')
+    assert.equal(url.searchParams.get('code_challenge_method'), 'S256')
+    assert.deepEqual(url.searchParams.get('scope')?.split(' ').sort(), ['openid', 'profile'])
+    assert.equal(url.searchParams.get('redirect_uri'), `${BASE}/api/auth/callback/utopia-id`)
+    ok('Utopia ID sign-in starts at /authorize with PKCE, openid and profile')
+  } else {
+    console.log(`  - skipped the Utopia ID check: nothing answers at ${issuer}`)
+  }
 
   // People: one new person per credit, plus an organization.
   const ren = await alice.json('POST', '/api/people', { name: 'Ren Stone' }, 201)

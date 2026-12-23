@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function MyFilms() {
   const user = await currentUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/login?next=/films')
   const list = await listFilmsOf(user.id)
   return (
     <>

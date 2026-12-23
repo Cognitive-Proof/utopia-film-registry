@@ -9,6 +9,7 @@
   "scripts": {
     "db": "docker compose up -d mongo",
     "dev": "next dev -p 3300",
+    "dev:fakes": "FAKE_LOGIN=yes next dev -p 3300",
     "build": "next build",
     "start": "next start -p ${PORT:-3300}",
     "typecheck": "tsc --noEmit",

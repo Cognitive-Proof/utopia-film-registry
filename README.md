@@ -6,7 +6,7 @@ Planned host: `https://film-registry.utopia-world.dev`. Everything here is for t
 
 ## How it works
 
-1. **Register.** Sign in, enter the film's title, kind and year, then pick its cast and crew from the registry's people (or add new ones). Credits follow a 59-job vocabulary in four sections: cast, crew, companies, thanks.
+1. **Register.** Sign in with [Utopia ID](https://id.utopia-world.dev) by showing your Citizen Card from a wallet, then enter the film's title, kind and year, then pick its cast and crew from the registry's people (or add new ones). Credits follow a 59-job vocabulary in four sections: cast, crew, companies, thanks.
 2. **Reference.** The film gets a URL like `https://film-registry.utopia-world.dev/f/7Kq3xZpQ2m`. Its page shows the `cawg.registry` assertion to put in each manifest:
 
    ```json
@@ -19,6 +19,12 @@ Planned host: `https://film-registry.utopia-world.dev`. Everything here is for t
 
 In this version the filmmaker's account asserts every credit. Contributors don't confirm their own credits yet.
 
+## Signing in
+
+Utopia ID is the only way in: no passwords, no sign-up form. The registry asks for the `openid` and `profile` scopes, so it gets a subject that only this registry sees and the citizen's name, and never the citizen number. The same citizen gets the same account whatever wallet they use. The Citizen Card has no email and Better Auth needs one, so each user gets `<sub>@id.utopia-world.dev`, marked unverified; nothing is ever sent to it. `/update-user` is off, so the name always comes from the card.
+
+Utopia ID lists the registry in its `config/clients.json` as `utopia-film-registry`, with the redirect URI `https://film-registry.utopia-world.dev/api/auth/callback/utopia-id`.
+
 ## Run locally
 
 Needs Node 22 or later and Docker.
@@ -26,19 +32,23 @@ Needs Node 22 or later and Docker.
 ```bash
 npm install
 npm run db      # MongoDB 8 on 127.0.0.1:27033
-npm run dev     # http://localhost:3300
+npm run dev:fakes   # http://localhost:3300, with the fake login
 ```
+
+`npm run dev:fakes` sets `FAKE_LOGIN`, which adds an email-and-password form below the Utopia ID button so you can work without a wallet. Anyone can be anyone with it, so the registry refuses to start with it in production or with `PUBLIC_URL` off localhost.
+
+To sign in with a real Utopia ID locally, run utopia-id on port 4102 with a client list that has `utopia-film-registry` and the redirect URI `http://localhost:3300/api/auth/callback/utopia-id` (its `npm run dev:fakes` gives a fake wallet page), put the shared secret in `.env.local` as `UTOPIA_ID_CLIENT_SECRET`, and use `npm run dev`.
 
 On first start the registry makes a development issuer key, a throwaway development CA and a certificate for the key, all in `data/` (git-ignored). Load `data/dev-ca.pem` as a trust anchor to verify development records.
 
 With the app running:
 
 ```bash
-npm run test:e2e    # signs up, registers and edits a film, verifies the records
+npm run test:e2e    # needs dev:fakes: signs in, registers and edits a film, verifies the records
 npm run typecheck
 ```
 
-The end-to-end test checks each record's signature against its `x5c` leaf, the chain to the development CA, the leaf's SAN URI and documentSigning EKU, the key in the DID document, and the credential against the published context and SHACL shape (with the contexts pinned, never fetched). It also checks that bad input, signed-out writes and edits to someone else's film are refused.
+The end-to-end test checks each record's signature against its `x5c` leaf, the chain to the development CA, the leaf's SAN URI and documentSigning EKU, the key in the DID document, and the credential against the published context and SHACL shape (with the contexts pinned, never fetched). It also checks that bad input, signed-out writes and edits to someone else's film are refused, and, when a Utopia ID answers at `UTOPIA_ID_ISSUER`, that signing in starts at its `/authorize` with PKCE and only `openid profile`.
 
 ## Configuration
 
@@ -47,6 +57,10 @@ The end-to-end test checks each record's signature against its `x5c` leaf, the c
 | `PUBLIC_URL` | `http://localhost:3300` | The registry's origin. Film URLs, the issuer DID and the certificate SAN come from it |
 | `MONGODB_URI` | `mongodb://127.0.0.1:27033/film-registry` | Works with Firestore's MongoDB compatibility, as AUTRA uses |
 | `BETTER_AUTH_SECRET` | development value | Required in production |
+| `UTOPIA_ID_ISSUER` | `http://localhost:4102` | `https://id.utopia-world.dev` in production |
+| `UTOPIA_ID_CLIENT_ID` | `utopia-film-registry` | |
+| `UTOPIA_ID_CLIENT_SECRET` | none | Shared with Utopia ID as `CLIENT_SECRET_UTOPIA_FILM_REGISTRY`, 32+ characters. Required in production |
+| `FAKE_LOGIN` | off | Localhost and development only: email-and-password sign-in as anyone, for tests |
 | `ISSUER_KEY` | none | Ed25519 private key, PKCS#8 PEM. Required in production |
 | `ISSUER_CERTS` | none | The key's certificate chain from the Utopia CA, PEM, leaf first. The leaf needs SAN URI `https://<host>/` and EKU documentSigning. Without it the registry starts and serves its DID document (for the CA's did-web proofing) but refuses to save films |
 | `DATA_DIR` | `./data` | Where development keys and certificates are kept |
@@ -61,6 +75,7 @@ The end-to-end test checks each record's signature against its `x5c` leaf, the c
 | `/p/{key}` | A person or organization, and the films crediting them |
 | `/.well-known/did.json` | The registry's DID document |
 | `/contexts/FilmRecord/v1.jsonld`, `/shapes/FilmRecord/v1.ttl` | The record's JSON-LD context and SHACL shape. Their identifiers are fixed at `https://film-registry.utopia-world.dev/…` in every environment |
+| `/login` | Sign in with Utopia ID |
 | `/api/films`, `/api/films/{key}`, `/api/people` | The signed-in user's API |
 | `/health` | Health check |
 
