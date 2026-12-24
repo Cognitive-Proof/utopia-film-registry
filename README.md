@@ -156,3 +156,7 @@ vocab/        the FilmRecord v1 context and shape, and a pinned copy of the W3C 
 scripts/      the tests, and a headless wallet
 docs/         the cawg.registry assertion draft; docs/drafts/ holds the earlier SQL and SHACL drafts
 ```
+
+## Licence
+
+Apache-2.0: see [LICENSE](LICENSE).

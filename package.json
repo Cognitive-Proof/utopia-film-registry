@@ -1,6 +1,7 @@
 {
   "name": "utopia-film-registry",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Utopia Film Registry: permanent IDs for films, their cast and crew, and signed VC-JWT records for CAWG registry assertions",
   "type": "module",
   "engines": {
