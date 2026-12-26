@@ -1,7 +1,7 @@
 // Signing a video into the registry, from the upload to the signed file. A job is kept in memory only: its video is
 // there too, and the wallet's WebSocket ends at this process, so the registry runs as one instance. The database gets
 // nothing: the file names the film, and the film doesn't name the file.
-import { createHash, randomBytes, randomInt } from 'node:crypto'
+import { createHash, randomBytes, randomInt, sign } from 'node:crypto'
 
 import { CawgSignoffRequester, SignoffDeclined, SignoffExpired, SignoffRefusal, SignoffWalletProblem } from '@cognitive-proof/credo-cawg'
 import QRCode from 'qrcode'
@@ -122,6 +122,7 @@ export async function startJob(ownerId: string, film: Film, file: { name: string
     domain: `${PUBLIC_URL}/sign-off`,
     purpose: `Sign ${filename} into the Utopia Film Registry as “${title}”. Code ${code}`,
     requesterDid: identity.did,
+    requesterKey: { kid: identity.kid, sign: async (data) => sign(null, data, identity.privateKey) },
     asset: { format, sha256: createHash('sha256').update(file.bytes).digest('base64url'), title: filename },
     thumbnail,
     assertions: [
