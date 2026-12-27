@@ -21,7 +21,7 @@
     "wallet": "tsx scripts/wallet.ts"
   },
   "dependencies": {
-    "@cognitive-proof/credo-cawg": "0.2.0",
+    "@cognitive-proof/credo-cawg": "0.3.0",
     "@credo-ts/core": "0.8.0-alpha-20261203095846",
     "@credo-ts/didcomm": "0.8.0-alpha-20261203095846",
     "@credo-ts/node": "0.8.0-alpha-20261203095846",
