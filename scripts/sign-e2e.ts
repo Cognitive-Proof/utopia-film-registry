@@ -30,9 +30,10 @@ async function user(name: string) {
   const cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
   const req = (method: string, url: string, body?: BodyInit, type?: string) =>
     fetch(BASE + url, { method, headers: { cookie, origin: BASE, ...(type ? { 'content-type': type } : {}) }, body })
-  const upload = (key: string, bytes: Uint8Array, filename: string) => {
+  const upload = (key: string, bytes: Uint8Array, filename: string, thumbnail: Uint8Array | null = clip('frame.jpg')) => {
     const form = new FormData()
     form.set('file', new File([new Uint8Array(bytes)], filename))
+    if (thumbnail) form.set('thumbnail', new File([new Uint8Array(thumbnail)], 'frame.jpg'))
     return req('POST', `/api/films/${key}/sign`, form)
   }
   return { req, upload }
@@ -69,6 +70,7 @@ async function main() {
     assert.match(job.invitation!.qr, /^<svg/)
     const signoff = await wallet.start(job.invitation!.url)
     assert.ok(signoff.request.purpose.includes('Tide Lines') && signoff.request.purpose.includes(job.code))
+    assert.equal(signoff.request.thumbnail?.base64, clip('frame.jpg').toString('base64'))
     const registry = signoff.request.assertions.find((a) => a.label === 'cawg.registry')!
     assert.deepEqual(registryUrls(registry.content), [`${BASE}/f/${key}`])
     const outcome = await signoff.approve()
@@ -121,7 +123,17 @@ async function main() {
   assert.equal((await mina.upload(key, Buffer.from('hello, I am not a video'), 'x.mp4')).status, 400)
   assert.equal((await mina.upload(key, clip('clip.mp4').subarray(0, 9000), 'cut.mp4')).status, 400)
   assert.equal((await mina.upload(key, new Uint8Array(21 * 1024 * 1024), 'big.mp4')).status, 413)
-  ok('refused: someone else’s film, signed out, not a video, cut short, over 20 MB')
+  assert.equal((await mina.upload(key, clip('clip.mp4'), 'clip.mp4', null)).status, 400)
+  assert.equal((await mina.upload(key, clip('clip.mp4'), 'clip.mp4', Buffer.from('no'))).status, 400)
+  assert.equal((await mina.upload(key, clip('clip.mp4'), 'clip.mp4', Buffer.concat([clip('frame.jpg'), Buffer.alloc(256 * 1024)]))).status, 400)
+  ok('refused: someone else’s film, signed out, not a video, cut short, over 20 MB, no usable thumbnail')
+
+  const unlisted = await testWallet({ revocationList: false })
+  const unchecked = await start(clip('clip.mp4'), 'clip.mp4')
+  await (await unlisted.start(unchecked.invitation!.url)).approve().then(() => assert.fail('signed without a revocation list'), () => undefined)
+  assert.match((await until(unchecked.id, 'failed', 'signed')).error ?? '', /status of the certificate/)
+  await unlisted.close()
+  ok('refused: a certificate that doesn’t say where its revocation list is')
 
   // Boxes that add up around a movie header that is garbage
   const broken = Uint8Array.from(clip('clip.mp4'))

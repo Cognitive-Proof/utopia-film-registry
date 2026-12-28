@@ -2,6 +2,8 @@
 import 'reflect-metadata'
 
 import { generateKeyPairSync } from 'node:crypto'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 
 import { CawgSignoff, CawgSignoffModule, certificateFingerprint, saveCawgCertificate } from '@cognitive-proof/credo-cawg'
 import { Agent, ConsoleLogger, DidKey, DidsModule, KeyDidResolver, Kms, LogLevel, PeerDidResolver } from '@credo-ts/core'
@@ -14,7 +16,37 @@ import { webKeys } from '../lib/identity'
 import { MemoryKeyStorage, MemoryStorageModule } from '../lib/signing/memory-storage'
 import { devCawgRoot } from '../lib/signing/pki'
 
-export async function testParticipant(email = 'participant@example.com') {
+/** Serves the development root's revocation list, which is empty: whoever checks a certificate reads it. */
+async function serveCrl() {
+  const root = await devCawgRoot()
+  const { privateKey } = await webKeys(root.keyPem)
+  const server = createServer(async (_req, res) => {
+    const crl = await x509.X509CrlGenerator.create({
+      issuer: root.cert.subject,
+      thisUpdate: new Date(Date.now() - 60_000),
+      nextUpdate: new Date(Date.now() + 3_600_000),
+      signingKey: privateKey,
+      signingAlgorithm: { name: 'Ed25519' },
+      extensions: [await x509.AuthorityKeyIdentifierExtension.create(root.cert, false)],
+    })
+    res.writeHead(200, { 'content-type': 'application/pkix-crl' }).end(Buffer.from(crl.rawData))
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  server.unref()
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/crl`, close: () => server.close() }
+}
+
+/** did:web over plain HTTP for a registry on this machine. Everything else is resolved as the DID method says. */
+async function resolveDid(did: string) {
+  const host = decodeURIComponent(did.split(':')[2] ?? '')
+  const scheme = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? 'http' : 'https'
+  const res = await fetch(`${scheme}://${host}/.well-known/did.json`)
+  if (!res.ok) throw new Error(`${did} could not be resolved: ${res.status}`)
+  return res.json()
+}
+
+/** `crlUrl`: where the certificate says its revocation list is. Without one, no wallet or service accepts a sign-off. */
+export async function testParticipant({ email = 'participant@example.com', crlUrl }: { email?: string; crlUrl?: string } = {}) {
   const root = await devCawgRoot()
   const { privateKey, publicKey } = generateKeyPairSync('ed25519')
   const keyPem = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string
@@ -36,14 +68,17 @@ export async function testParticipant(email = 'participant@example.com') {
       new x509.SubjectAlternativeNameExtension([{ type: 'email', value: email }], false),
       await x509.AuthorityKeyIdentifierExtension.create(root.cert, false),
       await x509.SubjectKeyIdentifierExtension.create(keys.publicKey, false),
+      ...(crlUrl ? [new x509.CRLDistributionPointsExtension([crlUrl])] : []),
     ],
   })
   return { privateKey, publicKey, keyPem, chain: [Buffer.from(leaf.rawData), Buffer.from(root.cert.rawData)], chainPem: `${leaf.toString('pem')}\n${root.cert.toString('pem')}\n`, rootPem: root.cert.toString('pem'), email }
 }
 
-/** A headless wallet: a Credo agent with credo-cawg's wallet side, holding a certificate from the development root. */
-export async function testWallet() {
-  const participant = await testParticipant()
+/** A headless wallet: a Credo agent with credo-cawg's wallet side, holding a certificate from the development root.
+ *  `revocationList: false`: the certificate doesn't say where its revocation list is, so sign-offs with it are refused. */
+export async function testWallet({ revocationList = true } = {}) {
+  const crl = await serveCrl()
+  const participant = await testParticipant({ crlUrl: revocationList ? crl.url : undefined })
   const agent = new Agent({
     config: { allowInsecureHttpUrls: true, logger: new ConsoleLogger(LogLevel.Off) },
     dependencies: agentDependencies,
@@ -61,7 +96,7 @@ export async function testWallet() {
         mediator: false,
         mediationRecipient: false,
       }),
-      signoff: new CawgSignoffModule(),
+      signoff: new CawgSignoffModule({ trust: { resolveDid } }),
     },
   })
   await agent.initialize()
@@ -81,6 +116,9 @@ export async function testWallet() {
   return {
     email: participant.email,
     start: (invitationUrl: string) => CawgSignoff.start(agent.context, { invitationUrl }),
-    close: () => agent.shutdown(),
+    close: async () => {
+      crl.close()
+      await agent.shutdown()
+    },
   }
 }

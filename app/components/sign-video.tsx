@@ -7,6 +7,7 @@ import type { JobView } from '@/lib/signing/jobs'
 import { CopyField } from './copy-field'
 
 const MAX_BYTES = 20 * 1024 * 1024
+const MAX_THUMBNAIL_BYTES = 256 * 1024
 const STEPS = ['Scan the code with your wallet', 'Approve in the wallet', 'Sign the file', 'Download it']
 const STEP_OF: Record<string, number> = { waiting: 0, connected: 1, approved: 2, signed: 3 }
 
@@ -36,6 +37,25 @@ async function frameOf(file: File): Promise<Blob | undefined> {
   } finally {
     URL.revokeObjectURL(url)
   }
+}
+
+/** A card in place of a frame, for a file the browser can't play: wallets need a picture, and this one says it isn't the video. */
+async function cardFor(name: string): Promise<Blob> {
+  const canvas = document.createElement('canvas')
+  canvas.width = 320
+  canvas.height = 180
+  const c = canvas.getContext('2d')!
+  c.fillStyle = '#222'
+  c.fillRect(0, 0, 320, 180)
+  c.fillStyle = '#fff'
+  c.textAlign = 'center'
+  c.font = '600 18px sans-serif'
+  c.fillText('No preview of this video', 160, 84)
+  c.font = '14px sans-serif'
+  c.fillText(name.length > 36 ? `${name.slice(0, 35)}…` : name, 160, 112, 300)
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8))
+  if (!blob) throw new Error('no thumbnail')
+  return blob
 }
 
 export function SignVideo({ filmKey }: { filmKey: string }) {
@@ -85,7 +105,8 @@ export function SignVideo({ filmKey }: { filmKey: string }) {
       const form = new FormData()
       form.set('file', file)
       const frame = await frameOf(file)
-      if (frame && frame.size <= 256 * 1024) form.set('thumbnail', new File([frame], 'frame.jpg', { type: 'image/jpeg' }))
+      const thumbnail = frame && frame.size <= MAX_THUMBNAIL_BYTES ? frame : await cardFor(file.name)
+      form.set('thumbnail', new File([thumbnail], 'frame.jpg', { type: 'image/jpeg' }))
       const res = await fetch(base, { method: 'POST', body: form })
       const body = await res.json().catch(() => ({}))
       if (res.ok) setJob(body)

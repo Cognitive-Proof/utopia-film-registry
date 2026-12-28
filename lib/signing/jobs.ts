@@ -96,12 +96,14 @@ export function cancelJob(ownerId: string, filmId: string, id: string) {
 }
 
 /** Starts a signing: checks the video and makes the invitation. The rest goes on by itself. */
-export async function startJob(ownerId: string, film: Film, file: { name: string; bytes: Buffer; thumbnail?: Buffer }): Promise<JobView> {
+export async function startJob(ownerId: string, film: Film, file: { name: string; bytes: Buffer; thumbnail: Buffer }): Promise<JobView> {
   if (!file.bytes.length) throw new InputError('The file is empty')
   if (file.bytes.length > MAX_VIDEO_BYTES) throw new InputError('The file is larger than 20 MB')
   const format = videoFormat(file.bytes)
   const thumbnail = file.thumbnail
-  if (thumbnail && (thumbnail.length > MAX_THUMBNAIL_BYTES || thumbnail.readUIntBE(0, 3) !== 0xffd8ff)) throw new InputError('The thumbnail must be a JPEG of at most 256 KB')
+  // Wallets refuse a request without one
+  if (!thumbnail.length) throw new InputError('The upload needs a thumbnail: a JPEG of at most 256 KB')
+  if (thumbnail.length > MAX_THUMBNAIL_BYTES || !thumbnail.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) throw new InputError('The thumbnail must be a JPEG of at most 256 KB')
 
   for (const [id, job] of jobs) {
     if (job.finishedAt && Date.now() - job.finishedAt > KEEP_FINISHED_MS) jobs.delete(id)
@@ -123,7 +125,7 @@ export async function startJob(ownerId: string, film: Film, file: { name: string
     purpose: `Sign ${filename} into the Utopia Film Registry as “${title}”. Code ${code}`,
     requesterDid: identity.did,
     requesterKey: { kid: identity.kid, sign: async (data) => sign(null, data, identity.privateKey) },
-    asset: { format, sha256: createHash('sha256').update(file.bytes).digest('base64url'), title: filename },
+    asset: { format, sha256: createHash('sha256').update(file.bytes).digest('base64url') },
     thumbnail,
     assertions: [
       { label: 'c2pa.actions.v2', summary: 'Opened by the Utopia Film Registry; the picture and sound are unchanged' },
