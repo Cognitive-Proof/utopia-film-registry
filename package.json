@@ -14,6 +14,7 @@
     "build": "next build",
     "start": "node --env-file-if-exists=.env.local server.mjs",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test scripts/unit.test.ts",
     "test:e2e": "tsx scripts/e2e.ts",
     "build:signer": "wasm-pack build signer --release --target nodejs --out-dir pkg --no-pack",
     "test:signer": "tsx scripts/signer-test.ts",

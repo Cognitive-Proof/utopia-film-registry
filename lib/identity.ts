@@ -8,6 +8,10 @@
 // which is what the Utopia CA's did-web proofing needs before it certifies the key. Until the chain is added,
 // saving a film fails with IssuerNotCertified: a record without x5c would not pass the verifier.
 //
+// Renewal: the Utopia CA certifies a key once, so each certificate after the first is for a new key. PUBLISHED_KEYS lists
+// every key the registry has had and the next one, as a JWKS (utopia-world's deploy/certify.sh makes it). The DID document
+// has them all, so what an old key signed still verifies; ISSUER_KEY, one of them, signs.
+//
 // Development: without ISSUER_KEY a key, a throwaway "development" root CA and a leaf certificate are made once in
 // DATA_DIR. The root is in data/dev-ca.pem for a verifier to trust. Never trust it anywhere else.
 import { createPrivateKey, createPublicKey, generateKeyPairSync, webcrypto, type KeyObject, X509Certificate } from 'node:crypto'
@@ -24,11 +28,14 @@ const ED = { name: 'Ed25519' } as const
 const EKU_DOCUMENT_SIGNING = '1.3.6.1.5.5.7.3.36'
 export const KEY_FRAGMENT = 'key-1'
 
+type PublicJwk = { kty: 'OKP'; crv: 'Ed25519'; x: string }
+export type PublishedKey = PublicJwk & { kid: string; x5c?: string[] }
+
 export type IssuerIdentity = {
   did: string
   kid: string
   privateKey: KeyObject
-  publicJwk: { kty: 'OKP'; crv: 'Ed25519'; x: string }
+  publicJwk: PublicJwk
   /** base64 DER, leaf first, as a JWS x5c header carries it. Empty until the key is certified. */
   x5c: string[]
   didDocument: Record<string, unknown>
@@ -121,6 +128,34 @@ async function devChain(issuerPem: string): Promise<string> {
   return pem
 }
 
+/**
+ * The DID document, and the id of our own key in it. `published`: the JWKS in PUBLISHED_KEYS, whose kids are the ids'
+ * fragments. Without it our own key is the only one.
+ */
+export function didDocumentFor(did: string, own: PublicJwk, x5c: string[], published?: string) {
+  const keys: PublishedKey[] = published ? JSON.parse(published).keys : [{ kid: KEY_FRAGMENT, ...own }]
+  for (const key of keys) {
+    if (!/^[\w-]+$/.test(key.kid) || key.kty !== 'OKP' || key.crv !== 'Ed25519' || !key.x) throw new Error('PUBLISHED_KEYS must hold Ed25519 keys, each with a kid')
+  }
+  if (new Set(keys.map((key) => key.kid)).size !== keys.length) throw new Error('PUBLISHED_KEYS has two keys with the same kid')
+  const ours = keys.find((key) => key.x === own.x)
+  if (!ours) throw new Error('the issuer key is not in PUBLISHED_KEYS')
+  const method = (key: PublishedKey) => {
+    const chain = key === ours ? x5c : (key.x5c ?? [])
+    return { id: `${did}#${key.kid}`, type: 'JsonWebKey', controller: did, publicKeyJwk: { kty: key.kty, crv: key.crv, x: key.x, ...(chain.length ? { x5c: chain } : {}) } }
+  }
+  const verificationMethod = keys.map(method)
+  return {
+    kid: `${did}#${ours.kid}`,
+    didDocument: {
+      '@context': ['https://www.w3.org/ns/did/v1', 'https://w3id.org/security/jwk/v1'],
+      id: did,
+      verificationMethod,
+      assertionMethod: verificationMethod.map((m) => m.id),
+    },
+  }
+}
+
 async function load(): Promise<IssuerIdentity> {
   let keyPem: string
   let chainPem: string | undefined
@@ -156,15 +191,9 @@ async function load(): Promise<IssuerIdentity> {
   }
 
   const did = didWebFor(PUBLIC_URL)
-  const kid = `${did}#${KEY_FRAGMENT}`
   const publicJwk = { kty: 'OKP' as const, crv: 'Ed25519' as const, x: jwk.x }
   const x5c = blocks.map(toX5c)
-  const didDocument = {
-    '@context': ['https://www.w3.org/ns/did/v1', 'https://w3id.org/security/jwk/v1'],
-    id: did,
-    verificationMethod: [{ id: kid, type: 'JsonWebKey', controller: did, publicKeyJwk: { ...publicJwk, ...(x5c.length ? { x5c } : {}) } }],
-    assertionMethod: [kid],
-  }
+  const { kid, didDocument } = didDocumentFor(did, publicJwk, x5c, process.env.PUBLISHED_KEYS)
   return { did, kid, privateKey, publicJwk, x5c, didDocument, development }
 }
 
