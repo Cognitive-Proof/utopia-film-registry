@@ -70,6 +70,7 @@ The end-to-end test checks each record's signature against its `x5c` leaf, the c
 | `FAKE_LOGIN` | off | Localhost and development only: email-and-password sign-in as anyone, for tests |
 | `ISSUER_KEY` | none | Ed25519 private key, PKCS#8 PEM. Required in production |
 | `ISSUER_CERTS` | none | The key's certificate chain from the Utopia CA, PEM, leaf first. The leaf needs SAN URI `https://<host>/` and EKU documentSigning. Without it the registry starts and serves its DID document (for the CA's did-web proofing) but refuses to save films |
+| `PUBLISHED_KEYS` | none | Every public key the registry has had, and the next one, as a JWKS: the DID document lists them all, so old records still verify after a renewal. `ISSUER_KEY` must be one of them. Without it, only `ISSUER_KEY` is listed, as `#key-1` |
 | `CLAIM_KEY`, `CLAIM_CERTS` | none | The Ed25519 key that signs C2PA claims, and its chain (PEM, leaf first, root last; the leaf has the C2PA claim-signing EKU). Development makes its own. Without them in production, everything but signing video works |
 | `CAWG_ROOTS` | `config/cawg-roots.pem` | The CAWG roots that a wallet's certificate may lead to: the Utopia CAWG Identity Root |
 | `SIGNED_VIDEOS_BUCKET` | none | The Cloud Storage bucket signed videos wait in. Development uses `data/signed-videos` |

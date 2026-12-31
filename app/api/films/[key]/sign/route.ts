@@ -1,5 +1,5 @@
-// Starts signing a video into one of the signed-in user's films: a multipart form with `file` and, when the browser
-// could make one, `thumbnail` (JPEG).
+// Starts signing a video into one of the signed-in user's films: a multipart form with `file` and
+// `thumbnail` (JPEG, at most 256 KB), which the wallet shows.
 import { getFilm, InputError, NotFound } from '@/lib/films'
 import { json, problem, withUser } from '@/lib/http'
 import { Busy, MAX_VIDEO_BYTES, startJob } from '@/lib/signing/jobs'
@@ -23,7 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ key: st
       const job = await startJob(userId, film, {
         name: file.name,
         bytes: Buffer.from(await file.arrayBuffer()),
-        thumbnail: thumbnail instanceof File && thumbnail.size ? Buffer.from(await thumbnail.arrayBuffer()) : undefined,
+        thumbnail: thumbnail instanceof File ? Buffer.from(await thumbnail.arrayBuffer()) : Buffer.alloc(0),
       })
       return json(job, 201)
     } catch (e) {
